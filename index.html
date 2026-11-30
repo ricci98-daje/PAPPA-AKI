@@ -3,11 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>La Pappa di Aki 🐶</title>
+    <title>La Routine di Aki 🐶</title>
     <style>
         :root {
             --primary: #4f46e5;
             --primary-hover: #4338ca;
+            --walk: #0284c7;
+            --walk-hover: #0369a1;
             --success: #16a34a;
             --success-bg: #dcfce7;
             --pending: #dc2626;
@@ -55,6 +57,12 @@
             text-transform: capitalize;
         }
 
+        .section-divider {
+            border: 0;
+            border-top: 1px dashed #cbd5e1;
+            margin: 20px 0;
+        }
+
         .meal-card {
             background: #f1f5f9;
             border-radius: 14px;
@@ -62,6 +70,11 @@
             margin-bottom: 16px;
             border: 2px solid transparent;
             transition: all 0.2s ease;
+        }
+
+        .meal-card.walk-card {
+            background: #f0f9ff;
+            margin-bottom: 0;
         }
 
         .meal-card.done {
@@ -120,6 +133,7 @@
             border-radius: 8px;
             font-size: 14px;
             outline: none;
+            min-width: 0;
         }
 
         input[type="text"]:focus {
@@ -127,13 +141,14 @@
         }
 
         button {
-            padding: 10px 16px;
+            padding: 10px 14px;
             border: none;
             border-radius: 8px;
             font-size: 14px;
             font-weight: 600;
             cursor: pointer;
             transition: background 0.2s;
+            white-space: nowrap;
         }
 
         .btn-primary {
@@ -143,6 +158,15 @@
 
         .btn-primary:hover {
             background: var(--primary-hover);
+        }
+
+        .btn-walk {
+            background: var(--walk);
+            color: white;
+        }
+
+        .btn-walk:hover {
+            background: var(--walk-hover);
         }
 
         .btn-danger {
@@ -168,7 +192,7 @@
 
     <div class="container">
         <header>
-            <h1>🐶 La Pappa di Aki</h1>
+            <h1>🐶 La Routine di Aki</h1>
             <div id="current-date">Caricamento data...</div>
         </header>
 
@@ -176,13 +200,13 @@
         <div class="meal-card" id="card-mattina">
             <div class="meal-header">
                 <div class="meal-title">☀️ Mattina</div>
-                <div class="status-badge pending" id="badge-mattina">Non mangiato</div>
+                <div class="status-badge pending" id="badge-mattina">Non ancora</div>
             </div>
             <div class="meal-info" id="info-mattina">In attesa di pappa...</div>
             <div id="action-mattina">
                 <div class="input-group">
                     <input type="text" id="nome-mattina" placeholder="Tuo nome (es. Matteo)">
-                    <button class="btn-primary" onclick="registraPappa('mattina')">Ha mangiato!</button>
+                    <button class="btn-primary" onclick="registraAttivita('mattina')">Ha mangiato!</button>
                 </div>
             </div>
         </div>
@@ -191,13 +215,30 @@
         <div class="meal-card" id="card-sera">
             <div class="meal-header">
                 <div class="meal-title">🌙 Sera</div>
-                <div class="status-badge pending" id="badge-sera">Non mangiato</div>
+                <div class="status-badge pending" id="badge-sera">Non ancora</div>
             </div>
             <div class="meal-info" id="info-sera">In attesa di pappa...</div>
             <div id="action-sera">
                 <div class="input-group">
                     <input type="text" id="nome-sera" placeholder="Tuo nome (es. Matteo)">
-                    <button class="btn-primary" onclick="registraPappa('sera')">Ha mangiato!</button>
+                    <button class="btn-primary" onclick="registraAttivita('sera')">Ha mangiato!</button>
+                </div>
+            </div>
+        </div>
+
+        <hr class="section-divider">
+
+        <!-- SEZIONE PASSEGGIATA -->
+        <div class="meal-card walk-card" id="card-passeggiata">
+            <div class="meal-header">
+                <div class="meal-title">🦮 Passeggiata</div>
+                <div class="status-badge pending" id="badge-passeggiata">Non ancora</div>
+            </div>
+            <div class="meal-info" id="info-passeggiata">In attesa di uscita...</div>
+            <div id="action-passeggiata">
+                <div class="input-group">
+                    <input type="text" id="nome-passeggiata" placeholder="Tuo nome (es. Matteo)">
+                    <button class="btn-walk" onclick="registraAttivita('passeggiata')">È uscito!</button>
                 </div>
             </div>
         </div>
@@ -210,7 +251,7 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
         import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
-        // Configurazione Firebase fornita
+        // Configurazione Firebase
         const firebaseConfig = {
             apiKey: "AIzaSyBdugS2wehpsfJXl9msJE5-EMeL0qOS1zg",
             authDomain: "pappaaki-ae79b.firebaseapp.com",
@@ -230,88 +271,117 @@
         const oggiStr = new Date().toLocaleDateString('it-IT', options);
         document.getElementById('current-date').innerText = oggiStr;
 
-        // Chiave basata sulla data di oggi (es. "2026-11-04") per il reset automatico giornaliero
+        // Chiave basata sulla data di oggi per il reset automatico giornaliero
         const dataOdiernaKey = new Date().toISOString().split('T')[0];
         const dbRef = ref(db, 'giorni/' + dataOdiernaKey);
 
+        // Configurazione testi e stili per ogni sezione
+        const configSezioni = {
+            mattina: {
+                badgeFatto: "Mangiato ✅",
+                testoFatto: (chi, ora) => `Dato da ${chi} alle ore ${ora}`,
+                testoAttesa: "In attesa di pappa...",
+                testoBottone: "Ha mangiato!",
+                classeBottone: "btn-primary",
+                messaggioAlert: "Per favore, inserisci il tuo nome prima di registrare la pappa!",
+                messaggioConferma: "Vuoi davvero azzerare questo pasto?"
+            },
+            sera: {
+                badgeFatto: "Mangiato ✅",
+                testoFatto: (chi, ora) => `Dato da ${chi} alle ore ${ora}`,
+                testoAttesa: "In attesa di pappa...",
+                testoBottone: "Ha mangiato!",
+                classeBottone: "btn-primary",
+                messaggioAlert: "Per favore, inserisci il tuo nome prima di registrare la pappa!",
+                messaggioConferma: "Vuoi davvero azzerare questo pasto?"
+            },
+            passeggiata: {
+                badgeFatto: "Fatta ✅",
+                testoFatto: (chi, ora) => `Portato da ${chi} alle ore ${ora}`,
+                testoAttesa: "In attesa di uscita...",
+                testoBottone: "È uscito!",
+                classeBottone: "btn-walk",
+                messaggioAlert: "Per favore, inserisci il tuo nome prima di registrare la passeggiata!",
+                messaggioConferma: "Vuoi davvero azzerare la passeggiata?"
+            }
+        };
+
         // Ascolta i cambiamenti in tempo reale dal database
         onValue(dbRef, (snapshot) => {
-            const data = snapshot.val() || { mattina: { mangiato: false }, sera: { mangiato: false } };
+            const data = snapshot.val() || {};
             aggiornaInterfaccia(data);
         });
 
-        // Funzione per registrare il pasto
-        window.registraPappa = function(pastomomento) {
-            const inputNome = document.getElementById(`nome-${pastomomento}`);
+        // Funzione unificata per registrare pasto o passeggiata
+        window.registraAttivita = function(sezione) {
+            const cfg = configSezioni[sezione];
+            const inputNome = document.getElementById(`nome-${sezione}`);
             let nomeUtente = inputNome.value.trim();
             
             if (!nomeUtente) {
-                alert("Per favore, inserisci il tuo nome prima di registrare la pappa!");
+                alert(cfg.messaggioAlert);
                 inputNome.focus();
                 return;
             }
 
             // Salva nel database
-            const pastoRef = ref(db, `giorni/${dataOdiernaKey}/${pastomomento}`);
-            set(pastoRef, {
+            const sezioneRef = ref(db, `giorni/${dataOdiernaKey}/${sezione}`);
+            set(sezioneRef, {
                 mangiato: true,
                 chi: nomeUtente,
                 orario: new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })
             });
 
-            // Ricida il nome nei cookie/memoria locale del telefono per comodità futura
+            // Ricorda il nome nella memoria locale del telefono
             localStorage.setItem('ultimo_nome_pappa', nomeUtente);
-        }
+        };
 
         // Funzione per annullare nel caso di errore
-        window.annullaPasto = function(pastomomento) {
-            if(confirm("Vuoi davvero azzerare questo pasto?")) {
-                const pastoRef = ref(db, `giorni/${dataOdiernaKey}/${pastomomento}`);
-                set(pastoRef, {
+        window.annullaAttivita = function(sezione) {
+            const cfg = configSezioni[sezione];
+            if (confirm(cfg.messaggioConferma)) {
+                const sezioneRef = ref(db, `giorni/${dataOdiernaKey}/${sezione}`);
+                set(sezioneRef, {
                     mangiato: false,
                     chi: "",
                     orario: ""
                 });
             }
-        }
+        };
 
         // Aggiorna la grafica della pagina in base ai dati del database
         function aggiornaInterfaccia(data) {
-            gestisciMomento('mattina', data.mattina);
-            gestisciMomento('sera', data.sera);
+            gestisciSezione('mattina', data.mattina);
+            gestisciSezione('sera', data.sera);
+            gestisciSezione('passeggiata', data.passeggiata);
         }
 
-        function gestisciMomento(momento, info) {
-            const card = document.getElementById(`card-${momento}`);
-            const badge = document.getElementById(`badge-${momento}`);
-            const infoBox = document.getElementById(`info-${momento}`);
-            const actionBox = document.getElementById(`action-${momento}`);
+        function gestisciSezione(sezione, info) {
+            const cfg = configSezioni[sezione];
+            const card = document.getElementById(`card-${sezione}`);
+            const badge = document.getElementById(`badge-${sezione}`);
+            const infoBox = document.getElementById(`info-${sezione}`);
+            const actionBox = document.getElementById(`action-${sezione}`);
 
-            // Pre-compila il nome se è già stato salvato su questo telefono
-            const savedName = localStorage.getItem('ultimo_nome_pappa');
-            const inputField = document.getElementById(`nome-${momento}`);
-            if (savedName && inputField && !inputField.value) {
-                inputField.value = savedName;
-            }
+            const savedName = localStorage.getItem('ultimo_nome_pappa') || '';
 
             if (info && info.mangiato) {
                 card.classList.add('done');
                 badge.className = "status-badge done";
-                badge.innerText = "Mangiato ✅";
-                infoBox.innerText = `Dato da ${info.chi} alle ore ${info.orario}`;
+                badge.innerText = cfg.badgeFatto;
+                infoBox.innerText = cfg.testoFatto(info.chi, info.orario);
                 
-                // Mostra il pulsante per eventuale correzione (annulla)
-                actionBox.innerHTML = `<button class="btn-danger" onclick="annullaPasto('${momento}')">Annulla / Errore</button>`;
+                actionBox.innerHTML = `<button class="btn-danger" onclick="annullaAttivita('${sezione}')">Annulla / Errore</button>`;
             } else {
                 card.classList.remove('done');
                 badge.className = "status-badge pending";
                 badge.innerText = "Non ancora";
-                infoBox.innerText = "In attesa di pappa...";
+                infoBox.innerText = cfg.testoAttesa;
                 
                 actionBox.innerHTML = `
                     <div class="input-group">
-                        <input type="text" id="nome-${momento}" placeholder="Tuo nome (es. Matteo)" value="${savedName || ''}">
-                        <button class="btn-primary" onclick="registraPappa('${momento}')">Ha mangiato!</button>
+                        <input type="text" id="nome-${sezione}" placeholder="Tuo nome (es. Matteo)" value="${savedName}">
+                        <button class="${cfg.classeBottone}" onclick="registraAttivita('${sezione}')">${cfg.testoBottone}</button>
                     </div>
                 `;
             }
